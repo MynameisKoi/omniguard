@@ -236,6 +236,10 @@ SERVER = "__C2_URL__"
 API_URL = "__SOC_URL__"
 HOST = "__VICTIM_HOST__"
 INTERVAL = 2.0
+# --no-soc = UNPROTECTED run: only call the C2, never report to the SOC, so the
+# dashboard stays dark ("nothing detected"). Default (no flag) = PROTECTED: also
+# report to the SOC so it is detected and the analyst can isolate the host.
+REPORT_SOC = "--no-soc" not in sys.argv
 
 
 def _local_ip(target_host, target_port):
@@ -252,7 +256,8 @@ def _local_ip(target_host, target_port):
 c2_host = SERVER.split("//", 1)[-1].split(":", 1)[0]
 c2_port = int(SERVER.rsplit(":", 1)[-1])
 SRC_IP = _local_ip(c2_host, c2_port)
-print(f"[SIM] RMM Watchdog / C2 Beacon active on {HOST} ({SRC_IP}) -> C2={SERVER} (SOC={API_URL})")
+_mode = "PROTECTED (reports to SOC)" if REPORT_SOC else "UNPROTECTED (C2 only, SOC stays blind)"
+print(f"[SIM] RMM Watchdog / C2 Beacon active on {HOST} ({SRC_IP}) -> C2={SERVER} | mode: {_mode}")
 alerted = False
 seq = 0
 while True:
@@ -272,7 +277,7 @@ while True:
     except Exception as e:
         print(f"[{time.strftime('%H:%M:%S')}] Beacon #{seq:02d} -> {SERVER} (BLOCKED/ERR: {e})")
 
-    if seq >= 4 and not alerted:
+    if REPORT_SOC and seq >= 4 and not alerted:
         payload = {
             "source": "spectrac2",
             "event_type": "rmm_watchdog_c2_beaconing",
