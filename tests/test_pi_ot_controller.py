@@ -146,3 +146,35 @@ def test_i2c_lcd_recovers_from_transient_oserror():
         assert chars.endswith(
             "A".ljust(20) + "B".ljust(20) + "C".ljust(20) + "D".ljust(20)
         )
+
+
+def test_i2c_lcd_resync_and_fan_toggle_resyncs_lcd():
+    fake_mod = types.SimpleNamespace(SMBus=_FakeSMBus)
+    with patch.dict(sys.modules, {"smbus2": fake_mod}), patch.object(ot.time, "sleep", return_value=None):
+        lcd = ot.I2CLCD(bus_num=1, cols=20, rows=4)
+        assert lcd.available
+        lcd.bus.writes.clear()
+
+        lcd.resync()
+        events = _decode_lcd_stream(lcd.bus.writes)
+        cmds = [val for mode, val in events if mode == ot.I2CLCD1602.LCD_CMD]
+        assert cmds == [0x33, 0x32, 0x28, 0x0C, 0x06]
+
+        class _DummyPin:
+            def on(self):
+                pass
+
+            def off(self):
+                pass
+
+        resync_calls = []
+        hw = ot.OTHardware(simulate=True, lcd_cols=20, lcd_rows=4)
+        hw.fan_in1 = _DummyPin()
+        hw.fan_en = _DummyPin()
+        hw.lcd = lcd
+        with patch.object(lcd, "resync", side_effect=lambda: resync_calls.append(True)):
+            hw.set_fan(True)
+            hw.set_fan(True)
+            hw.set_fan(False)
+            hw.set_fan(False)
+        assert len(resync_calls) == 2

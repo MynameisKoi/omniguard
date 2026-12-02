@@ -125,10 +125,21 @@ class I2CLCD1602:
         self._write_byte(low)
         self._toggle_enable(low)
 
+    def resync(self) -> None:
+        """Re-synchronize HD44780 4-bit mode without clearing the display."""
+        if not self.available:
+            return
+        try:
+            for cmd, delay in ((0x33, 0.005), (0x32, 0.005), (0x28, 0.002), (0x0C, 0.002), (0x06, 0.002)):
+                self._send(cmd, self.LCD_CMD)
+                time.sleep(delay)
+        except OSError:
+            pass
+
     def _init_lcd(self) -> None:
-        for cmd in (0x33, 0x32, 0x06, 0x0C, 0x28, 0x01):
-            self._send(cmd, self.LCD_CMD)
-            time.sleep(0.005)
+        self.resync()
+        self._send(0x01, self.LCD_CMD)
+        time.sleep(0.005)
 
     def _write_lines(self, *lines: str) -> None:
         for idx in range(min(self.rows, len(self.LINE_ADDRS))):
@@ -148,10 +159,7 @@ class I2CLCD1602:
             except OSError as e:
                 if attempt == 0:
                     time.sleep(0.05)
-                    try:
-                        self._init_lcd()
-                    except OSError:
-                        pass
+                    self.resync()
                 else:
                     print(f"[LCD] Transient I2C error (skipped frame): {e}")
 
@@ -306,7 +314,9 @@ class OTHardware:
                 self.fan_in1.off()
             if self._fan_state != on:
                 self._fan_state = on
-                time.sleep(0.05)
+                time.sleep(0.15)
+                if self.lcd is not None and self.lcd.available:
+                    self.lcd.resync()
 
     def set_buzzer(self, on: bool) -> None:
         if self.quiet or self.buzzer is None:
