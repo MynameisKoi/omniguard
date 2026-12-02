@@ -130,15 +130,30 @@ class I2CLCD1602:
             self._send(cmd, self.LCD_CMD)
             time.sleep(0.005)
 
-    def display(self, *lines: str) -> None:
-        if not self.available:
-            return
+    def _write_lines(self, *lines: str) -> None:
         for idx in range(min(self.rows, len(self.LINE_ADDRS))):
             text = lines[idx] if idx < len(lines) else ""
             self._send(self.LINE_ADDRS[idx], self.LCD_CMD)
             padded = (text or "")[:self.cols].ljust(self.cols)
             for ch in padded:
                 self._send(ord(ch), self.LCD_CHR)
+
+    def display(self, *lines: str) -> None:
+        if not self.available:
+            return
+        for attempt in range(2):
+            try:
+                self._write_lines(*lines)
+                return
+            except OSError as e:
+                if attempt == 0:
+                    time.sleep(0.05)
+                    try:
+                        self._init_lcd()
+                    except OSError:
+                        pass
+                else:
+                    print(f"[LCD] Transient I2C error (skipped frame): {e}")
 
     def clear(self) -> None:
         if self.available:
@@ -260,6 +275,7 @@ class OTHardware:
         self.fan_in1 = None
         self.fan_en = None
         self.buzzer = None
+        self._fan_state: bool | None = None
 
         if simulate:
             return
@@ -288,6 +304,9 @@ class OTHardware:
             else:
                 self.fan_en.off()
                 self.fan_in1.off()
+            if self._fan_state != on:
+                self._fan_state = on
+                time.sleep(0.05)
 
     def set_buzzer(self, on: bool) -> None:
         if self.quiet or self.buzzer is None:

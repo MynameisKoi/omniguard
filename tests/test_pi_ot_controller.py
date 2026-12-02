@@ -117,3 +117,32 @@ def test_simulate_test_cycle_both_geometries(capsys):
         out2 = capsys.readouterr().out
         assert "SYS: NORMAL" in out2
         assert "HOST ISOLATED" in out2
+
+
+def test_i2c_lcd_recovers_from_transient_oserror():
+    class _GlitchySMBus(_FakeSMBus):
+        def __init__(self, bus_num: int):
+            super().__init__(bus_num)
+            self.fail_next_write = False
+
+        def write_byte(self, addr: int, val: int) -> None:
+            if self.fail_next_write:
+                self.fail_next_write = False
+                raise OSError(121, "Remote I/O error")
+            super().write_byte(addr, val)
+
+    fake_mod = types.SimpleNamespace(SMBus=_GlitchySMBus)
+    with patch.dict(sys.modules, {"smbus2": fake_mod}), patch.object(ot.time, "sleep", return_value=None):
+        lcd = ot.I2CLCD(bus_num=1, cols=20, rows=4)
+        assert lcd.available
+        lcd.bus.writes.clear()
+        lcd.bus.fail_next_write = True
+
+        lcd.display("A", "B", "C", "D")
+        events = _decode_lcd_stream(lcd.bus.writes)
+        cmd_addrs = [val for mode, val in events if mode == ot.I2CLCD1602.LCD_CMD]
+        assert cmd_addrs[-4:] == [0x80, 0xC0, 0x94, 0xD4]
+        chars = "".join(chr(val) for mode, val in events if mode == ot.I2CLCD1602.LCD_CHR)
+        assert chars.endswith(
+            "A".ljust(20) + "B".ljust(20) + "C".ljust(20) + "D".ljust(20)
+        )
