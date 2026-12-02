@@ -41,7 +41,8 @@ Plug the **T-GPIO Extension Board** across the center groove at the top of your 
      • G   ──> G27 (Pin 13)
      • B   ──> G22 (Pin 15)
 
-  2. HiPi I2C LCD1602 Module (4 pins: VCC, GND, SDA, SCL)
+  2. I2C LCD2004 (20x4, default) or LCD1602 (16x2 with `--lcd-16x2`)
+     (4 pins: VCC, GND, SDA, SCL — SunFounder 2004 / HiPi 1602, I2C addr 0x27)
      • VCC ──> RIGHT [+] 5V RAIL
      • GND ──> RIGHT [-] GND RAIL
      • SDA ──> SDA (Pin 3)
@@ -84,10 +85,17 @@ i2cdetect -y 1
 
 ## 3. Test & Run [`demo/pi_ot_controller.py`](../demo/pi_ot_controller.py)
 
+Default LCD geometry is **20x4** (`LCD2004`); pass `--lcd-16x2` if using a 16x2 screen:
+
+- `NORMAL`: `OMNIGUARD OT MONITOR` / `STATUS: [ NORMAL ]` / `COOLING FAN: ON` / `CPU TEMP: xx.xC`
+- `COMPROMISED`: `!! YOU ARE HACKED !!` / `!! RMM C2 ACTIVE  !!` / `FAN: KILLED  ALERT!` / flashing glitch line (LED flashes red + buzzer pulses)
+- `ISOLATED`: `OMNIGUARD SOC ACTION` / `HOST: [ ISOLATED ]` / `C2 KILLED / NET DROP` / `CONTAINED  T:xx.xC`
+- `CURED`: `OMNIGUARD SOC ACTION` / `STATUS: [ CURED ]` / `COOLING FAN: RESTORE` / `CPU TEMP: xx.xC`
+
 ```bash
-# 12-second wiring test (add --fan-active-low if your relay is active-low):
-python3 ~/omniguard/demo/pi_ot_controller.py --common-anode --test-cycle
+# 12-second wiring test (add --fan-active-low if your relay is active-low, or --lcd-16x2 for 16x2):
+python3 ~/omniguard/demo/pi_ot_controller.py --common-anode --buzzer-active-low --test-cycle
 
 # Live demo mode (alongside run_soc_demo.py --role victim):
-python3 ~/omniguard/demo/pi_ot_controller.py --common-anode
+python3 ~/omniguard/demo/pi_ot_controller.py --common-anode --buzzer-active-low
 ```

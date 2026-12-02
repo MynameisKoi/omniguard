@@ -40,6 +40,13 @@ GIBBERISH_LINES = (
     "*%^& SHELL OPEN!",
     "!! RMM OVERRIDE !",
 )
+GIBBERISH_LINES_20 = (
+    "TEMP RISING >60.0C!!",
+    "#@!$ C2 :9000 OPEN!?",
+    "OVERHEAT WARN 64.8C!",
+    "*%^& SHELL HIJACKED!",
+    "!! COOLING KILLED !!",
+)
 
 # Default BCM GPIO pin mapping (non-overlapping on Raspberry Pi 5)
 DEFAULT_PINS = {
@@ -53,18 +60,24 @@ DEFAULT_PINS = {
 
 
 class I2CLCD1602:
-    """Minimal PCF8574 I2C 16x2 LCD driver using smbus2 (no RPLCD needed)."""
+    """Minimal PCF8574 I2C 20x4 / 16x2 LCD driver using smbus2 (no RPLCD needed)."""
 
     LCD_CHR = 1
     LCD_CMD = 0
     LINE_1 = 0x80
     LINE_2 = 0xC0
+    LINE_3 = 0x94
+    LINE_4 = 0xD4
+    LINE_ADDRS = (LINE_1, LINE_2, LINE_3, LINE_4)
     BACKLIGHT = 0x08
     ENABLE = 0x04
 
-    def __init__(self, bus_num: int = 1, addr: int | None = None) -> None:
+    def __init__(self, bus_num: int = 1, addr: int | None = None,
+                 cols: int = 20, rows: int = 4) -> None:
         self.bus = None
         self.addr = addr
+        self.cols = max(1, int(cols))
+        self.rows = max(1, min(len(self.LINE_ADDRS), int(rows)))
         try:
             from smbus2 import SMBus
             self.bus = SMBus(bus_num)
@@ -75,7 +88,12 @@ class I2CLCD1602:
                         self.addr = cand
                         break
                     except Exception:
-                        continue
+                        try:
+                            self.bus.read_byte(cand)
+                            self.addr = cand
+                            break
+                        except Exception:
+                            continue
             if self.addr is not None:
                 self._init_lcd()
         except Exception as e:
@@ -112,12 +130,13 @@ class I2CLCD1602:
             self._send(cmd, self.LCD_CMD)
             time.sleep(0.005)
 
-    def display(self, line1: str, line2: str = "") -> None:
+    def display(self, *lines: str) -> None:
         if not self.available:
             return
-        for addr, text in ((self.LINE_1, line1), (self.LINE_2, line2)):
-            self._send(addr, self.LCD_CMD)
-            padded = (text or "")[:16].ljust(16)
+        for idx in range(min(self.rows, len(self.LINE_ADDRS))):
+            text = lines[idx] if idx < len(lines) else ""
+            self._send(self.LINE_ADDRS[idx], self.LCD_CMD)
+            padded = (text or "")[:self.cols].ljust(self.cols)
             for ch in padded:
                 self._send(ord(ch), self.LCD_CHR)
 
@@ -133,6 +152,57 @@ class I2CLCD1602:
                 self.bus.close()
             except Exception:
                 pass
+
+
+I2CLCD = I2CLCD1602
+
+
+def format_lcd_lines(
+    state: str,
+    temp_str: str,
+    rows: int = 4,
+    glitch: str | None = None,
+) -> tuple[str, ...]:
+    """Return formatted lines for 20x4 (rows>=4) or 16x2 (rows<4) LCD displays."""
+    if rows >= 4:
+        if state == "normal":
+            lines = (
+                "OMNIGUARD OT MONITOR",
+                "STATUS: [ NORMAL ]",
+                "COOLING FAN: ON",
+                f"CPU TEMP: {temp_str}",
+            )
+        elif state == "compromised":
+            lines = (
+                "!! YOU ARE HACKED !!",
+                "!! RMM C2 ACTIVE  !!",
+                "FAN: KILLED  ALERT!",
+                glitch or random.choice(GIBBERISH_LINES_20),
+            )
+        elif state == "isolated":
+            lines = (
+                "OMNIGUARD SOC ACTION",
+                "HOST: [ ISOLATED ]",
+                "C2 KILLED / NET DROP",
+                f"CONTAINED  T:{temp_str}",
+            )
+        else:
+            lines = (
+                "OMNIGUARD SOC ACTION",
+                "STATUS: [ CURED ]",
+                "COOLING FAN: RESTORE",
+                f"CPU TEMP: {temp_str}",
+            )
+        return tuple(line[:20] for line in lines)
+    if state == "normal":
+        lines = ("SYS: NORMAL", f"FAN:ON  T:{temp_str}")
+    elif state == "compromised":
+        lines = ("YOU ARE HACKED!!", glitch or random.choice(GIBBERISH_LINES))
+    elif state == "isolated":
+        lines = ("HOST ISOLATED", "C2 KILLED BY SOC")
+    else:
+        lines = ("SYSTEM CURED", f"FAN:ON  T:{temp_str}")
+    return tuple(line[:16] for line in lines)
 
 
 def read_temperature_c() -> float | None:
@@ -176,12 +246,15 @@ def _read_containment_state() -> str:
 
 
 class OTHardware:
-    """Controls RGB LED, DC Fan (via Relay or L293D), Active Buzzer, and I2C LCD1602."""
+    """Controls RGB LED, DC Fan (via Relay or L293D), Active Buzzer, and I2C LCD2004/1602."""
 
     def __init__(self, simulate: bool = False, common_anode: bool = False,
-                 fan_active_low: bool = False, quiet: bool = False) -> None:
+                 fan_active_low: bool = False, buzzer_active_low: bool = False,
+                 quiet: bool = False, lcd_cols: int = 20, lcd_rows: int = 4) -> None:
         self.simulate = simulate
         self.quiet = quiet
+        self.lcd_cols = max(1, int(lcd_cols))
+        self.lcd_rows = max(1, min(4, int(lcd_rows)))
         self.lcd = None
         self.rgb = None
         self.fan_in1 = None
@@ -200,8 +273,8 @@ class OTHardware:
         )
         self.fan_in1 = DigitalOutputDevice(DEFAULT_PINS["fan_in1"], active_high=not fan_active_low)
         self.fan_en = DigitalOutputDevice(DEFAULT_PINS["fan_en"], active_high=not fan_active_low)
-        self.buzzer = Buzzer(DEFAULT_PINS["buzzer"])
-        self.lcd = I2CLCD1602(bus_num=1)
+        self.buzzer = Buzzer(DEFAULT_PINS["buzzer"], active_high=not buzzer_active_low)
+        self.lcd = I2CLCD1602(bus_num=1, cols=self.lcd_cols, rows=self.lcd_rows)
 
     def set_led(self, color: tuple[float, float, float]) -> None:
         if self.rgb is not None:
@@ -216,6 +289,14 @@ class OTHardware:
                 self.fan_en.off()
                 self.fan_in1.off()
 
+    def set_buzzer(self, on: bool) -> None:
+        if self.quiet or self.buzzer is None:
+            return
+        if on:
+            self.buzzer.on()
+        else:
+            self.buzzer.off()
+
     def chirp(self, count: int = 1, duration: float = 0.12) -> None:
         if self.quiet or self.buzzer is None:
             return
@@ -226,9 +307,9 @@ class OTHardware:
             if i + 1 < count:
                 time.sleep(0.08)
 
-    def show_lcd(self, line1: str, line2: str) -> None:
+    def show_lcd(self, *lines: str) -> None:
         if self.lcd is not None and self.lcd.available:
-            self.lcd.display(line1, line2)
+            self.lcd.display(*lines)
 
     def cleanup(self) -> None:
         self.set_fan(False)
@@ -253,33 +334,37 @@ def run_test_cycle(hw: OTHardware) -> None:
         if state == "normal":
             hw.set_led((0, 1, 0))
             hw.set_fan(True)
-            hw.show_lcd("SYS: NORMAL", f"FAN:ON  T:{t_str}")
-            print(f"[OT] STATE=NORMAL      | LED=GREEN        | FAN=ON  | LCD='SYS: NORMAL / FAN:ON T:{t_str}'")
+            lines = format_lcd_lines("normal", t_str, rows=hw.lcd_rows)
+            hw.show_lcd(*lines)
+            print(f"[OT] STATE=NORMAL      | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
             time.sleep(dur)
         elif state == "compromised":
             hw.set_fan(False)
-            hw.chirp(2, 0.1)
             end = time.time() + dur
             toggle = False
             while time.time() < end:
                 toggle = not toggle
                 hw.set_led((1, 0, 0) if toggle else (0, 0, 0))
-                gib = random.choice(GIBBERISH_LINES)
-                hw.show_lcd("YOU ARE HACKED!!", gib)
-                print(f"[OT] STATE=COMPROMISED | LED={'RED ' if toggle else 'OFF '} (FLASH) | FAN=OFF | LCD='YOU ARE HACKED!! / {gib}'")
+                hw.set_buzzer(toggle)
+                lines = format_lcd_lines("compromised", t_str, rows=hw.lcd_rows)
+                hw.show_lcd(*lines)
+                print(f"[OT] STATE=COMPROMISED | LED={'RED ' if toggle else 'OFF '} (FLASH) | FAN=OFF | LCD='{' | '.join(lines)}'")
                 time.sleep(0.35)
+            hw.set_buzzer(False)
         elif state == "isolated":
             hw.set_led((0, 0, 1))
             hw.set_fan(False)
             hw.chirp(1, 0.12)
-            hw.show_lcd("HOST ISOLATED", "C2 KILLED BY SOC")
-            print("[OT] STATE=ISOLATED    | LED=BLUE         | FAN=OFF | LCD='HOST ISOLATED / C2 KILLED BY SOC'")
+            lines = format_lcd_lines("isolated", t_str, rows=hw.lcd_rows)
+            hw.show_lcd(*lines)
+            print(f"[OT] STATE=ISOLATED    | LED=BLUE         | FAN=OFF | LCD='{' | '.join(lines)}'")
             time.sleep(dur)
         elif state == "cured":
             hw.set_led((0, 1, 0))
             hw.set_fan(True)
-            hw.show_lcd("SYSTEM CURED", f"FAN:ON  T:{t_str}")
-            print(f"[OT] STATE=CURED       | LED=GREEN        | FAN=ON  | LCD='SYSTEM CURED / FAN:ON T:{t_str}'")
+            lines = format_lcd_lines("cured", t_str, rows=hw.lcd_rows)
+            hw.show_lcd(*lines)
+            print(f"[OT] STATE=CURED       | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
             time.sleep(dur)
     print("[TEST] Hardware cycle complete.")
 
@@ -287,7 +372,8 @@ def run_test_cycle(hw: OTHardware) -> None:
 def run_live(hw: OTHardware) -> None:
     print("=" * 60)
     print("  OmniGuard Cyber-Physical OT Controller (Live)")
-    print(f"  LCD I2C : {'0x' + format(hw.lcd.addr, '02x') if hw.lcd and hw.lcd.available else 'simulated/not detected'}")
+    lcd_addr = f"0x{hw.lcd.addr:02x}" if hw.lcd and hw.lcd.available else "simulated/not detected"
+    print(f"  LCD I2C : {lcd_addr} ({hw.lcd_cols}x{hw.lcd_rows})")
     print("  Watching: C2/RMM processes & /tmp/omniguard_ot_state.json")
     print("=" * 60)
 
@@ -319,30 +405,33 @@ def run_live(hw: OTHardware) -> None:
             print(f"[OT] Transition: {prev_state} -> {state} (temp={t_str})")
             if state == "compromised":
                 hw.set_fan(False)
-                hw.chirp(2, 0.1)
             elif state == "isolated":
+                hw.set_buzzer(False)
                 hw.set_led((0, 0, 1))
                 hw.set_fan(False)
-                hw.show_lcd("HOST ISOLATED", "C2 KILLED BY SOC")
+                hw.show_lcd(*format_lcd_lines("isolated", t_str, rows=hw.lcd_rows))
                 hw.chirp(1, 0.12)
             elif state == "cured":
+                hw.set_buzzer(False)
                 hw.set_led((0, 1, 0))
                 hw.set_fan(True)
-                hw.show_lcd("SYSTEM CURED", f"FAN:ON  T:{t_str}")
+                hw.show_lcd(*format_lcd_lines("cured", t_str, rows=hw.lcd_rows))
             elif state == "normal":
+                hw.set_buzzer(False)
                 hw.set_led((0, 1, 0))
                 hw.set_fan(True)
-                hw.show_lcd("SYS: NORMAL", f"FAN:ON  T:{t_str}")
+                hw.show_lcd(*format_lcd_lines("normal", t_str, rows=hw.lcd_rows))
             prev_state = state
 
         if state == "compromised":
             flash = not flash
             hw.set_led((1, 0, 0) if flash else (0, 0, 0))
-            hw.show_lcd("YOU ARE HACKED!!", random.choice(GIBBERISH_LINES))
+            hw.set_buzzer(flash)
+            hw.show_lcd(*format_lcd_lines("compromised", t_str, rows=hw.lcd_rows))
             time.sleep(0.3)
         else:
             if state == "normal":
-                hw.show_lcd("SYS: NORMAL", f"FAN:ON  T:{t_str}")
+                hw.show_lcd(*format_lcd_lines("normal", t_str, rows=hw.lcd_rows))
             time.sleep(0.5)
 
 
@@ -352,14 +441,23 @@ def main() -> None:
     parser.add_argument("--test-cycle", action="store_true", help="Run a 12-second Normal/Hacked/Isolated/Cured cycle")
     parser.add_argument("--common-anode", action="store_true", help="Set if your RGB LED is common-anode (VCC -> 3.3V)")
     parser.add_argument("--fan-active-low", action="store_true", help="Set if your relay module triggers ON when IN is LOW")
+    parser.add_argument("--buzzer-active-low", action="store_true", help="Set if your active buzzer beeps when SIG is LOW")
     parser.add_argument("--quiet", action="store_true", help="Mute active buzzer alerts")
+    parser.add_argument("--lcd-cols", type=int, default=20, help="LCD character columns (default: 20 for LCD2004)")
+    parser.add_argument("--lcd-rows", type=int, default=4, help="LCD rows (default: 4 for LCD2004)")
+    parser.add_argument("--lcd-16x2", action="store_true", help="Shortcut for --lcd-cols 16 --lcd-rows 2")
     args = parser.parse_args()
+
+    lcd_cols, lcd_rows = (16, 2) if args.lcd_16x2 else (args.lcd_cols, args.lcd_rows)
 
     hw = OTHardware(
         simulate=args.simulate,
         common_anode=args.common_anode,
         fan_active_low=args.fan_active_low,
+        buzzer_active_low=args.buzzer_active_low,
         quiet=args.quiet,
+        lcd_cols=lcd_cols,
+        lcd_rows=lcd_rows,
     )
 
     def _stop(*_):
