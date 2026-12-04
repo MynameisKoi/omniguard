@@ -308,11 +308,13 @@ def run_attacker_role(sup: ProcessSupervisor, args: argparse.Namespace, wait: bo
     if IS_WIN and not sup.win_firewall_added:
         demo_ports = sorted({args.backend_port, args.frontend_port, args.portal_port, args.c2_port, 4444})
         sup.win_firewall_added = _setup_win_firewall(demo_ports)
-    sup.start(
-        "portal",
-        [py, os.path.join(REPO_ROOT, "adversary-simulation", "portal", "mock_portal.py"),
-         "--port", str(args.portal_port)],
-    )
+    # Forward the SOC IP so the beacon self-reports to the real SOC when the
+    # attacker and SOC are different machines (e.g. Khoi = attacker, Mac = SOC).
+    portal_cmd = [py, os.path.join(REPO_ROOT, "adversary-simulation", "portal", "mock_portal.py"),
+                  "--port", str(args.portal_port)]
+    if args.soc_ip:
+        portal_cmd += ["--soc-ip", args.soc_ip]
+    sup.start("portal", portal_cmd)
     sup.start(
         "c2",
         [py, os.path.join(REPO_ROOT, "adversary-simulation", "c2", "listener.py"),
