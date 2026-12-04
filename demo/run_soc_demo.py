@@ -314,6 +314,8 @@ def run_attacker_role(sup: ProcessSupervisor, args: argparse.Namespace, wait: bo
                   "--port", str(args.portal_port)]
     if args.soc_ip:
         portal_cmd += ["--soc-ip", args.soc_ip]
+    if getattr(args, "verify_url", ""):
+        portal_cmd += ["--verify-url", args.verify_url]
     sup.start("portal", portal_cmd)
     sup.start(
         "c2",
@@ -361,6 +363,7 @@ def main() -> None:
     parser.add_argument("--host", default="WORKSTATION-CORP-01",
                         help="This victim's name; MUST match the extension's HOST in background.js "
                              "(default: WORKSTATION-CORP-01). One unique name per victim machine.")
+    parser.add_argument("--verify-url", default="", help="For --role attacker: URL the portal's /captcha 'Verify' button opens")
     parser.add_argument("--c2-ports", default="9000,4444,8080", help="C2 ports to block on isolate")
     parser.add_argument("--ntfy-topic", default=os.getenv("NTFY_TOPIC", ""), help="Optional ntfy.sh topic for phone alerts")
     parser.add_argument("--dashboard-url", default=os.getenv("DASHBOARD_PUBLIC_URL", "http://192.168.137.1:5173"))
