@@ -171,6 +171,14 @@ BRANDS = {
                   "subtitle": "Sign in to start watching", "accent": "#e50914",
                   "btn": "#e50914", "btn_hover": "#b20710", "user_label": "Email or phone number",
                   "user_ph": "you@email.com", "logo": _mark("#e50914", "N")},
+    "amazon":    {"title": "Amazon Sign-In", "name": "Amazon",
+                  "subtitle": "Sign in to your account", "accent": "#ff9900",
+                  "btn": "#ff9900", "btn_hover": "#e88b00", "user_label": "Email or mobile phone number",
+                  "user_ph": "you@email.com", "logo": _mark("#232f3e", "a", "#ff9900")},
+    "docusign":  {"title": "DocuSign - Log In", "name": "DocuSign",
+                  "subtitle": "Log in to review and sign your documents", "accent": "#f7b500",
+                  "btn": "#d4541a", "btn_hover": "#b0450f", "user_label": "Email",
+                  "user_ph": "you@company.com", "logo": _mark("#1a1a2e", "DS", "#f7b500")},
 }
 
 def build_login(brand_key: str) -> str:

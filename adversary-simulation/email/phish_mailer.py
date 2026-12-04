@@ -141,6 +141,34 @@ BRANDS: dict[str, dict] = {
         "cta": "Review authorized apps",
         "home": "https://github.com", "help": "https://support.github.com",
     },
+    "claude": {
+        "label": "Claude",
+        "color": "#cc785c", "accent": "#d4a27f",
+        "from_name": "Claude",
+        "from_addr": "no-reply@anthropic.com",
+        "subject": "Confirm a new sign-in to your Claude account",
+        "preheader": "A new device just signed in to Claude.",
+        "headline": "Verify a new sign-in to Claude",
+        "body": "Your Claude account was just accessed from a new device or browser. "
+                "If this wasn't you, your account may be at risk. Please verify this "
+                "sign-in to keep your conversations and account secure.",
+        "cta": "Verify sign-in",
+        "home": "https://claude.ai", "help": "https://support.anthropic.com",
+    },
+    "tiktok": {
+        "label": "TikTok",
+        "color": "#010101", "accent": "#fe2c55",
+        "from_name": "TikTok",
+        "from_addr": "noreply@account.tiktok.com",
+        "subject": "New login to your TikTok account",
+        "preheader": "Was this you? Secure your account.",
+        "headline": "A new device signed in to TikTok",
+        "body": "We noticed a login to your TikTok account from a device we don't "
+                "recognize. If this wasn't you, someone else may have access. Verify "
+                "your account now to keep it secure.",
+        "cta": "Verify account",
+        "home": "https://www.tiktok.com", "help": "https://support.tiktok.com",
+    },
 }
 
 HTML_TEMPLATE = """\
