@@ -224,11 +224,11 @@ ZERO_DEP_BEACON_PY = '''#!/usr/bin/env python3
 """Safe, zero-dependency OmniGuard Lab Beacon & RMM-Watchdog Simulator.
 Served from mock_portal.py for closed-network ClickFix / C2 live demos.
 """
-import json, random, socket, sys, time, urllib.request
+import json, os, random, socket, sys, time, urllib.request
 
 SERVER = "__C2_URL__"
 API_URL = "__SOC_URL__"
-HOST = "__VICTIM_HOST__"
+HOST = os.getenv("OMNIGUARD_HOST") or socket.gethostname() or "__VICTIM_HOST__"
 INTERVAL = 2.0
 
 
