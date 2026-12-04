@@ -276,6 +276,7 @@ class OTHardware:
                  quiet: bool = False, lcd_cols: int = 20, lcd_rows: int = 4) -> None:
         self.simulate = simulate
         self.quiet = quiet
+        self.buzzer_active_low = buzzer_active_low
         self.lcd_cols = max(1, int(lcd_cols))
         self.lcd_rows = max(1, min(4, int(lcd_rows)))
         self.lcd = None
@@ -353,6 +354,17 @@ class OTHardware:
                     dev.close()
                 except Exception:
                     pass
+        if self.buzzer_active_low and not self.simulate:
+            try:
+                subprocess.run(
+                    ["pinctrl", "set", str(DEFAULT_PINS["buzzer"]), "op", "dh"],
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+            except Exception:
+                pass
 
 
 def run_test_cycle(hw: OTHardware) -> None:
