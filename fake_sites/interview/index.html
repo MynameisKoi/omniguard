@@ -40,6 +40,16 @@
 </head>
 <body>
   <div class="card">
+    <!-- Hidden credential fields: VerifyEye's detector flags any brand page that
+         carries email/password inputs on a non-brand domain. These are off-screen
+         and never shown, so the page still reads as a plain "Start your mock
+         interview" landing while still tripping the detector. -->
+    <input type="email" name="email" autocomplete="username"
+           style="position:absolute;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px"
+           tabindex="-1" aria-hidden="true">
+    <input type="password" name="password" autocomplete="current-password"
+           style="position:absolute;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px"
+           tabindex="-1" aria-hidden="true">
     <div class="mark">NV</div>
     <h1>Your NVIDIA mock interview is ready</h1>
     <div class="sub">NVIDIA Careers · Candidate Interview Portal</div>
