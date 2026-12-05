@@ -31,12 +31,16 @@ cd ~/Documents/SFBU/capstone_project/omniguard/backend
 ~/omniguard-venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --loop asyncio --http h11
 ```
 
-Frontend (new terminal):
+Frontend (new terminal) — **use the built preview, NOT `npm run dev`**
+(the dev dep-optimizer hangs on this machine; the production build is stable):
 
 ```bash
 cd ~/Documents/SFBU/capstone_project/omniguard/frontend
-npm run dev -- --host 0.0.0.0
+npm run build
+npm run preview -- --host 0.0.0.0 --port 5173
 ```
+> Build once; re-run only `npm run preview ...` on later restarts (dist is cached).
+> `preview` uses the same `/api -> :8000` proxy as dev (added to vite.config.js).
 
 VerifyEye visual-verify service — the Playwright screenshot engine on :8100
 (runs from the non-iCloud venv; Chromium already downloaded):
