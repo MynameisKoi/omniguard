@@ -169,6 +169,20 @@ BRANDS: dict[str, dict] = {
         "cta": "Verify account",
         "home": "https://www.tiktok.com", "help": "https://support.tiktok.com",
     },
+    "interview": {
+        "label": "TalentBridge Careers",
+        "color": "#0a66c2", "accent": "#378fe9",
+        "from_name": "TalentBridge Recruiting",
+        "from_addr": "no-reply@talentbridge-careers.com",
+        "subject": "Your interview has been scheduled — confirm your details",
+        "preheader": "Action required to confirm your interview slot.",
+        "headline": "Confirm your interview",
+        "body": "Congratulations — you've been shortlisted and your interview is "
+                "scheduled. Please confirm your details and complete the quick "
+                "pre-screening to secure your slot.",
+        "cta": "Confirm & continue",
+        "home": "https://www.linkedin.com", "help": "https://www.linkedin.com/help",
+    },
 }
 
 HTML_TEMPLATE = """\

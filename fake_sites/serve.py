@@ -31,6 +31,7 @@ SITES = {
     "tiktok": 5900,
     "apple": 6100,
     "amazon": 6200,
+    "interview": 6300,
 }
 
 
