@@ -95,7 +95,7 @@ def check_badge_login(badge_uid: str):
     })
 
     # Fallback: if default badge UID or standard NFC test UID is used, match default analyst
-    if not user and clean_uid in {DEFAULT_BADGE_UID, "7A:39:B1:04", "7A39B104", "FLIPPER-SOC-01"}:
+    if not user and clean_uid in {DEFAULT_BADGE_UID, "7A:39:B1:04", "7A39B104", "FLIPPER-SOC-01", "2EB776", "2E:B7:76"}:
         user = users_collection.find_one({"email": "analyst@omniguard.io"})
         if user:
             # Associate badge for future logins

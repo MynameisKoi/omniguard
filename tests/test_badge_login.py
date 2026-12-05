@@ -129,3 +129,19 @@ def test_flipper_bridge_fc_card_to_hex():
 
     assert flipper_badge_bridge.hid_fc_card_to_hex(46, 46966) == "2EB776"
 
+
+def test_check_badge_login_accepts_demo_hid_2eb776_fallback():
+    with (
+        patch.object(
+            auth.users_collection,
+            "find_one",
+            side_effect=[None, {"email": "analyst@omniguard.io", "name": "SOC Analyst"}],
+        ),
+        patch.object(auth.users_collection, "update_one") as mock_update,
+    ):
+        user = check_badge_login("2EB776")
+        assert user is not None
+        assert user["email"] == "analyst@omniguard.io"
+        assert user["badge_uid"] == "2EB776"
+        mock_update.assert_called_once()
+
