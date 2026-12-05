@@ -178,3 +178,23 @@ def test_i2c_lcd_resync_and_fan_toggle_resyncs_lcd():
             hw.set_fan(False)
             hw.set_fan(False)
         assert len(resync_calls) == 2
+
+
+def test_run_test_cycle_loop_mode(capsys):
+    clock = {"t": 2000.0}
+
+    def fake_time():
+        clock["t"] += 1.0
+        return clock["t"]
+
+    with (
+        patch.object(ot.time, "sleep", return_value=None),
+        patch.object(ot.time, "time", side_effect=fake_time),
+        patch.object(ot, "read_temperature_c", return_value=41.0),
+    ):
+        hw4 = ot.OTHardware(simulate=True, lcd_cols=20, lcd_rows=4)
+        ot.run_test_cycle(hw4, loop=True, max_cycles=2)
+        out = capsys.readouterr().out
+        assert "[TEST] Cycle #1" in out
+        assert "[TEST] Cycle #2" in out
+        assert "Hardware cycle complete." in out

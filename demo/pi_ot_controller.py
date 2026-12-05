@@ -367,46 +367,59 @@ class OTHardware:
                 pass
 
 
-def run_test_cycle(hw: OTHardware) -> None:
-    print("[TEST] Cycling hardware states (Normal -> Compromised -> Isolated -> Cured)...")
-    for state, dur in (("normal", 3.0), ("compromised", 4.0), ("isolated", 3.0), ("cured", 2.0), ("normal", 2.0)):
-        temp = read_temperature_c()
-        t_str = f"{temp:.1f}C" if temp is not None else "--.-C"
-        if state == "normal":
-            hw.set_led((0, 1, 0))
-            hw.set_fan(True)
-            lines = format_lcd_lines("normal", t_str, rows=hw.lcd_rows)
-            hw.show_lcd(*lines)
-            print(f"[OT] STATE=NORMAL      | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
-            time.sleep(dur)
-        elif state == "compromised":
-            hw.set_fan(False)
-            end = time.time() + dur
-            toggle = False
-            while time.time() < end:
-                toggle = not toggle
-                hw.set_led((1, 0, 0) if toggle else (0, 0, 0))
-                hw.set_buzzer(toggle)
-                lines = format_lcd_lines("compromised", t_str, rows=hw.lcd_rows)
+def run_test_cycle(hw: OTHardware, loop: bool = False, max_cycles: int | None = None) -> None:
+    if loop:
+        print("[TEST] Continuously cycling hardware states (Normal -> Compromised -> Isolated -> Cured -> Normal)... Ctrl+C to stop.")
+        sequence = (("normal", 4.0), ("compromised", 4.0), ("isolated", 3.0), ("cured", 2.5))
+    else:
+        print("[TEST] Cycling hardware states (Normal -> Compromised -> Isolated -> Cured)...")
+        sequence = (("normal", 3.0), ("compromised", 4.0), ("isolated", 3.0), ("cured", 2.0), ("normal", 2.0))
+
+    cycle = 0
+    while True:
+        cycle += 1
+        if loop:
+            print(f"[TEST] Cycle #{cycle}")
+        for state, dur in sequence:
+            temp = read_temperature_c()
+            t_str = f"{temp:.1f}C" if temp is not None else "--.-C"
+            if state == "normal":
+                hw.set_led((0, 1, 0))
+                hw.set_fan(True)
+                lines = format_lcd_lines("normal", t_str, rows=hw.lcd_rows)
                 hw.show_lcd(*lines)
-                print(f"[OT] STATE=COMPROMISED | LED={'RED ' if toggle else 'OFF '} (FLASH) | FAN=OFF | LCD='{' | '.join(lines)}'")
-                time.sleep(0.35)
-            hw.set_buzzer(False)
-        elif state == "isolated":
-            hw.set_led((0, 0, 1))
-            hw.set_fan(False)
-            hw.chirp(1, 0.12)
-            lines = format_lcd_lines("isolated", t_str, rows=hw.lcd_rows)
-            hw.show_lcd(*lines)
-            print(f"[OT] STATE=ISOLATED    | LED=BLUE         | FAN=OFF | LCD='{' | '.join(lines)}'")
-            time.sleep(dur)
-        elif state == "cured":
-            hw.set_led((0, 1, 0))
-            hw.set_fan(True)
-            lines = format_lcd_lines("cured", t_str, rows=hw.lcd_rows)
-            hw.show_lcd(*lines)
-            print(f"[OT] STATE=CURED       | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
-            time.sleep(dur)
+                print(f"[OT] STATE=NORMAL      | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
+                time.sleep(dur)
+            elif state == "compromised":
+                hw.set_fan(False)
+                end = time.time() + dur
+                toggle = False
+                while time.time() < end:
+                    toggle = not toggle
+                    hw.set_led((1, 0, 0) if toggle else (0, 0, 0))
+                    hw.set_buzzer(toggle)
+                    lines = format_lcd_lines("compromised", t_str, rows=hw.lcd_rows)
+                    hw.show_lcd(*lines)
+                    print(f"[OT] STATE=COMPROMISED | LED={'RED ' if toggle else 'OFF '} (FLASH) | FAN=OFF | LCD='{' | '.join(lines)}'")
+                    time.sleep(0.35)
+                hw.set_buzzer(False)
+            elif state == "isolated":
+                hw.set_led((0, 0, 1))
+                hw.set_fan(False)
+                hw.chirp(1, 0.12)
+                lines = format_lcd_lines("isolated", t_str, rows=hw.lcd_rows)
+                hw.show_lcd(*lines)
+                print(f"[OT] STATE=ISOLATED    | LED=BLUE         | FAN=OFF | LCD='{' | '.join(lines)}'")
+                time.sleep(dur)
+            elif state == "cured":
+                hw.set_led((0, 1, 0))
+                hw.set_fan(True)
+                lines = format_lcd_lines("cured", t_str, rows=hw.lcd_rows)
+                hw.show_lcd(*lines)
+                print(f"[OT] STATE=CURED       | LED=GREEN        | FAN=ON  | LCD='{' | '.join(lines)}'")
+                time.sleep(dur)
+        if not loop or (max_cycles is not None and cycle >= max_cycles):
+            break
     print("[TEST] Hardware cycle complete.")
 
 
@@ -480,6 +493,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="OmniGuard Raspberry Pi 5 OT Hardware Controller")
     parser.add_argument("--simulate", action="store_true", help="Console-only simulation (no GPIO required)")
     parser.add_argument("--test-cycle", action="store_true", help="Run a 12-second Normal/Hacked/Isolated/Cured cycle")
+    parser.add_argument("--loop", action="store_true", help="Repeat --test-cycle continuously until Ctrl+C")
     parser.add_argument("--common-anode", action="store_true", help="Set if your RGB LED is common-anode (VCC -> 3.3V)")
     parser.add_argument("--fan-active-low", action="store_true", help="Set if your relay module triggers ON when IN is LOW")
     parser.add_argument("--buzzer-active-low", action="store_true", help="Set if your active buzzer beeps when SIG is LOW")
@@ -510,8 +524,8 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _stop)
 
     try:
-        if args.test_cycle:
-            run_test_cycle(hw)
+        if args.test_cycle or args.loop:
+            run_test_cycle(hw, loop=args.loop)
         else:
             run_live(hw)
     finally:
