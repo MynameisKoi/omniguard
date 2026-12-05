@@ -170,18 +170,18 @@ BRANDS: dict[str, dict] = {
         "home": "https://www.tiktok.com", "help": "https://support.tiktok.com",
     },
     "interview": {
-        "label": "TalentBridge Careers",
-        "color": "#0a66c2", "accent": "#378fe9",
-        "from_name": "TalentBridge Recruiting",
-        "from_addr": "no-reply@talentbridge-careers.com",
-        "subject": "Your interview has been scheduled — confirm your details",
-        "preheader": "Action required to confirm your interview slot.",
-        "headline": "Confirm your interview",
-        "body": "Congratulations — you've been shortlisted and your interview is "
-                "scheduled. Please confirm your details and complete the quick "
-                "pre-screening to secure your slot.",
-        "cta": "Confirm & continue",
-        "home": "https://www.linkedin.com", "help": "https://www.linkedin.com/help",
+        "label": "NVIDIA Careers",
+        "color": "#76b900", "accent": "#8fd400",
+        "from_name": "NVIDIA Talent Acquisition",
+        "from_addr": "no-reply@nvidia-careers.com",
+        "subject": "Your NVIDIA interview has been scheduled — confirm your details",
+        "preheader": "Action required to confirm your NVIDIA interview slot.",
+        "headline": "Confirm your NVIDIA interview",
+        "body": "Congratulations — you've been shortlisted for a role at NVIDIA and "
+                "your interview is scheduled. Please confirm your details and complete "
+                "the quick pre-screening mock interview to secure your slot.",
+        "cta": "Start your mock interview",
+        "home": "https://www.nvidia.com", "help": "https://www.nvidia.com/support",
     },
 }
 

@@ -26,10 +26,13 @@ DEFAULT_BRANDS = [
     {"name": "Apple",     "keywords": ["apple id", "icloud"],                 "domains": ["apple.com", "icloud.com"]},
     {"name": "TikTok",    "keywords": ["tiktok"],                             "domains": ["tiktok.com"]},
     {"name": "Amazon",    "keywords": ["amazon"],                             "domains": ["amazon.com"]},
+    {"name": "NVIDIA",    "keywords": ["nvidia"],                             "domains": ["nvidia.com"]},
 ]
 
 def seed_brands():
-    if brands_collection.count_documents({}) == 0:
-        brands_collection.insert_many([dict(b) for b in DEFAULT_BRANDS])
+    # upsert each brand by name so brands added to DEFAULT_BRANDS land even when
+    # the collection was already seeded on a previous run.
+    for b in DEFAULT_BRANDS:
+        brands_collection.update_one({"name": b["name"]}, {"$set": dict(b)}, upsert=True)
 
 seed_brands()
